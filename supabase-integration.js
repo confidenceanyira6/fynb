@@ -717,3 +717,10 @@
   window.myBankSupabase = sb;
   initialise();
 })();
+
+/* Language switcher: loads i18n.js */
+(function () {
+  var s = document.createElement("script");
+  s.src = "./i18n.js";
+  document.head.appendChild(s);
+})();
