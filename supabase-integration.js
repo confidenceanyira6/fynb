@@ -718,6 +718,13 @@
   initialise();
 })();
 
+/* Customer care chat, stored notifications and admin password tools: loads care-center.js */
+(function () {
+  var s = document.createElement("script");
+  s.src = "./care-center.js?v=20261218";
+  document.head.appendChild(s);
+})();
+
 /* Language switcher: loads i18n.js */
 (function () {
   var s = document.createElement("script");
