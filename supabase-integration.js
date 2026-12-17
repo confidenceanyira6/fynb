@@ -395,7 +395,7 @@
   R["cards"] = function () {
     const cards = myCards();
     return shell('<div class="screen">' + back("My Cards", "#/home") +
-      '<div class="card"><b style="font-size:14px">Save a card once</b><div class="sub" style="margin-top:4px">Use it for deposits without typing the details again. Your full card number and CVV are never stored by MyBank, and administrators only see the last 4 digits.</div></div>' +
+      '<div class="card"><b style="font-size:14px">Save a card once</b><div class="sub" style="margin-top:4px">Use it for deposits without typing the details again. Your full card number and CVV are never stored by fynb, and administrators only see the last 4 digits.</div></div>' +
       (cards.length ? cards.map(c =>
         '<div class="row"><div class="grow"><b>' + cardLabel(c) + '</b><small>' + (c.is_default ? "Default card" : "Saved card") + '</small></div>' +
         (c.is_default ? "" : '<button class="mini" onclick="makeDefaultCard(\'' + c.id + '\')">Make default</button>') +
@@ -408,7 +408,7 @@
     return shell('<div class="screen">' + back("Add Card", "#/cards") +
       '<div class="card"><b style="font-size:14px">Secure card form</b><div class="sub" style="margin-top:6px">' +
       (PAYMENT_PROVIDER_READY
-        ? "Your card is entered on our payment partner's secure form, so MyBank never sees the full number or CVV."
+        ? "Your card is entered on our payment partner's secure form, so fynb never sees the full number or CVV."
         : "Card saving is being connected to our secure payment partner and will be available shortly. Until then, please use bank transfer for deposits.") +
       '</div></div><button class="btn out" onclick="go(\'#/cards\')">Back to My Cards</button></div>' + pnav("cards"));
   };
@@ -513,7 +513,7 @@
     try {
       await operation("admin_review_enrollment", {
         p_user_id: item.user_id, p_approve: status === "Verified",
-        p_note: "Reviewed in MyBank admin dashboard"
+        p_note: "Reviewed in fynb admin dashboard"
       });
       await loadBackendData(currentUser, currentProfile);
       toast("Enrollment review saved.");
@@ -526,7 +526,7 @@
     try {
       await operation("admin_review_withdrawal", {
         p_request_id: id, p_approve: status === "Completed",
-        p_note: "Reviewed in MyBank admin dashboard"
+        p_note: "Reviewed in fynb admin dashboard"
       });
       await loadBackendData(currentUser, currentProfile);
       toast("Withdrawal review saved.");
@@ -539,7 +539,7 @@
     try {
       await operation("admin_review_deposit", {
         p_request_id: id, p_approve: approve,
-        p_note: "Reviewed in MyBank admin dashboard"
+        p_note: "Reviewed in fynb admin dashboard"
       });
       await loadBackendData(currentUser, currentProfile);
       toast("Deposit review saved.");
@@ -552,7 +552,7 @@
     try {
       await operation("admin_review_investment", {
         p_investment_id: id, p_approve: approve,
-        p_note: "Reviewed in MyBank admin dashboard"
+        p_note: "Reviewed in fynb admin dashboard"
       });
       await loadBackendData(currentUser, currentProfile);
       toast("Investment review saved.");
@@ -662,7 +662,7 @@
 
   window.render = function (keepFocus) {
     if (!ready && !["splash", "welcome", "signup", "login"].includes((location.hash || "#/splash").slice(2))) {
-      app.innerHTML = '<div class="stage"><div class="phone"><div class="screen center" style="justify-content:center">Connecting to MyBank…</div></div></div>';
+      app.innerHTML = '<div class="stage"><div class="phone"><div class="screen center" style="justify-content:center">Connecting to fynb…</div></div></div>';
       return;
     }
     baseRender(keepFocus);
@@ -707,7 +707,7 @@
         ready = true;
       }
     } catch (err) {
-      console.error("MyBank backend initialisation:", err);
+      console.error("fynb backend initialisation:", err);
       ready = true;
       toast("Backend connection issue: " + (err.message || "Please log in again."));
     }
