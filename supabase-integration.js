@@ -17,6 +17,9 @@
   let investments = [];
   let plans = [];
   let withdrawals = [];
+  let savedCards = [];
+  // Flip to true once a payment provider (Paystack / Flutterwave / Stripe) is connected on the backend.
+  const PAYMENT_PROVIDER_READY = false;
   const baseRender = window.render;
 
   // Discard the old browser-only demo login. Authentication now comes from Supabase Auth.
@@ -216,7 +219,12 @@
     };
     wallet = toWallet(profile, currentAccount, ledger);
     save("mb_sess", sess);
-    loans = [];
+    try {
+      const cardRes = await sb.from("saved_payment_methods")
+        .select("id,user_id,brand,last4,exp_month,exp_year,is_default,created_at")
+        .order("created_at", { ascending: false });
+      savedCards = cardRes.error ? [] : (cardRes.data || []);
+    } catch (e) { savedCards = []; }
     ready = true;
   }
 
@@ -316,19 +324,149 @@
     message("lg_err", error ? error.message : "Password reset email sent if the account exists.");
   };
 
-  window.amountAction = async function () {
-    const amount = Number(prompt("Deposit amount (" + sym().trim() + ")"));
-    if (!(amount > 0)) return;
+  window.amountAction = function () { go("#/deposit"); };
+
+  const myCards = () => savedCards.filter(c => currentUser && c.user_id === currentUser.id);
+  const mm = c => String(c.exp_month).padStart(2, "0") + "/" + String(c.exp_year).slice(-2);
+  const cardLabel = c => esc((c.brand || "Card") + " •••• " + c.last4 + " · exp " + mm(c));
+  const cardOptions = () => myCards().map(c => '<option value="' + c.id + '">' + cardLabel(c) + (c.is_default ? " (default)" : "") + '</option>').join("");
+
+  window.depMethodChange = function () {
+    const box = document.getElementById("dp_card_box");
+    if (box) box.style.display = document.getElementById("dp_m").value === "saved_card" ? "block" : "none";
+  };
+
+  window.doDeposit = async function (e) {
+    e.preventDefault();
+    const amount = Number(document.getElementById("dp_a").value);
+    const method = document.getElementById("dp_m").value;
+    if (!(amount > 0)) { message("dp_err", "Enter a valid amount."); return false; }
+    if (method === "saved_card") {
+      if (!document.getElementById("dp_c").value) { message("dp_err", "Choose a saved card."); return false; }
+      if (!PAYMENT_PROVIDER_READY) { message("dp_err", "Card payments will switch on as soon as the payment provider is connected. Please use bank transfer for now."); return false; }
+    }
     try {
       await operation("demo_deposit_request", {
         p_amount: amount, p_currency: curCode(),
-        p_payment_method: "bank_transfer", p_reference: "Demo deposit request"
+        p_payment_method: "bank_transfer", p_reference: "Deposit request"
       });
       await loadBackendData(currentUser, currentProfile);
       toast("Deposit request submitted. An administrator must approve it.");
-      render();
-    } catch (err) { toast(err.message || "Deposit request failed."); }
+      go("#/home");
+    } catch (err) { message("dp_err", err.message || "Deposit request failed."); }
+    return false;
   };
+
+  R["deposit"] = function () {
+    const cards = myCards();
+    return shell('<div class="screen">' + back("Deposit", "#/home") +
+      '<form onsubmit="return doDeposit(event)">' +
+      '<label class="l">Amount</label><input class="field amt" id="dp_a" type="number" min="1" step="0.01" placeholder="' + esc(sym()) + '0.00" required>' +
+      '<label class="l">Pay with</label><select class="field" id="dp_m" onchange="depMethodChange()">' +
+      '<option value="bank_transfer">Bank transfer</option>' +
+      '<option value="saved_card"' + (cards.length ? "" : " disabled") + '>Saved card' + (cards.length ? "" : " (none added yet)") + '</option></select>' +
+      '<div id="dp_card_box" style="display:none"><label class="l">Choose card</label><select class="field" id="dp_c">' + cardOptions() + '</select>' +
+      '<div class="hint">You will not need to type your card details again.</div></div>' +
+      '<div id="dp_err" class="err" role="alert"></div><button class="btn">Continue</button></form>' +
+      (cards.length ? "" : '<div class="hint" style="margin-top:14px">Add a card once under My Cards to deposit in one tap next time.</div>') +
+      '</div>' + pnav("home"));
+  };
+
+  window.removeSavedCard = async function (id) {
+    if (!confirm("Remove this card?")) return;
+    const { error } = await sb.from("saved_payment_methods").delete().eq("id", id);
+    if (error) { toast(error.message || "Could not remove card."); return; }
+    savedCards = savedCards.filter(c => c.id !== id);
+    toast("Card removed");
+    render();
+  };
+
+  window.makeDefaultCard = async function (id) {
+    for (const c of myCards()) {
+      if (c.is_default && c.id !== id) await sb.from("saved_payment_methods").update({ is_default: false }).eq("id", c.id);
+    }
+    const { error } = await sb.from("saved_payment_methods").update({ is_default: true }).eq("id", id);
+    if (error) { toast(error.message || "Could not update card."); return; }
+    savedCards.forEach(c => { if (c.user_id === currentUser.id) c.is_default = c.id === id; });
+    toast("Default card updated");
+    render();
+  };
+
+  R["cards"] = function () {
+    const cards = myCards();
+    return shell('<div class="screen">' + back("My Cards", "#/home") +
+      '<div class="card"><b style="font-size:14px">Save a card once</b><div class="sub" style="margin-top:4px">Use it for deposits without typing the details again. Your full card number and CVV are never stored by MyBank, and administrators only see the last 4 digits.</div></div>' +
+      (cards.length ? cards.map(c =>
+        '<div class="row"><div class="grow"><b>' + cardLabel(c) + '</b><small>' + (c.is_default ? "Default card" : "Saved card") + '</small></div>' +
+        (c.is_default ? "" : '<button class="mini" onclick="makeDefaultCard(\'' + c.id + '\')">Make default</button>') +
+        '<button class="mini" onclick="removeSavedCard(\'' + c.id + '\')" style="color:var(--red)">Remove</button></div>').join("")
+        : '<div class="empty">No cards yet. Add your first card.</div>') +
+      '<button class="btn" onclick="go(\'#/addcard\')">+ Add Card</button></div>' + pnav("cards"));
+  };
+
+  R["addcard"] = function () {
+    return shell('<div class="screen">' + back("Add Card", "#/cards") +
+      '<div class="card"><b style="font-size:14px">Secure card form</b><div class="sub" style="margin-top:6px">' +
+      (PAYMENT_PROVIDER_READY
+        ? "Your card is entered on our payment partner's secure form, so MyBank never sees the full number or CVV."
+        : "Card saving is being connected to our secure payment partner and will be available shortly. Until then, please use bank transfer for deposits.") +
+      '</div></div><button class="btn out" onclick="go(\'#/cards\')">Back to My Cards</button></div>' + pnav("cards"));
+  };
+
+  R["carddetail"] = function () { go("#/cards"); return ""; };
+
+  // ---- Admin: masked card info only; the provider token is not readable by anyone in the app ----
+  R["admin/cards"] = function () {
+    return ashell("cards", "Saved Cards",
+      '<div class="panel"><p class="sub" style="margin-bottom:10px">Only masked card details are shown. Full numbers and CVVs are never stored.</p><div class="tblwrap"><table class="tbl"><tr><th>Customer</th><th>Card</th><th>Expiry</th><th>Default</th><th>Added</th></tr>' +
+      (savedCards.length ? savedCards.map(c => {
+        const p = profiles.find(z => z.id === c.user_id) || {};
+        return '<tr><td>' + esc(p.full_name || "Customer") + '<br><span class="sub">' + esc(p.email || "") + '</span></td><td>' + esc(c.brand || "Card") + ' •••• ' + esc(c.last4) + '</td><td>' + mm(c) + '</td><td>' + (c.is_default ? "Yes" : "—") + '</td><td>' + esc(c.created_at) + '</td></tr>';
+      }).join("") : '<tr><td colspan="5" class="sub">No saved cards yet.</td></tr>') +
+      '</table></div></div>');
+  };
+
+  // ---- Admin: everything the database holds about one customer ----
+  function adminUserPanel(email) {
+    const p = profiles.find(x => (x.email || "").toLowerCase() === String(email || "").toLowerCase());
+    if (!p) return "";
+    const d = (l, v) => '<div><small>' + l + '</small>' + (v === null || v === undefined || v === "" ? "—" : esc(String(v))) + '</div>';
+    const when = v => v ? new Date(v).toLocaleString() : "—";
+    const byNew = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
+    const ident = identities.find(x => x.user_id === p.id) || {};
+    const accts = accounts.filter(x => x.user_id === p.id);
+    const led = ledger.filter(x => x.user_id === p.id).slice().sort(byNew);
+    const dep = deposits.filter(x => x.user_id === p.id).slice().sort(byNew);
+    const wd = withdrawals.filter(x => x.user_id === p.id).slice().sort(byNew);
+    const inv = investments.filter(x => x.user_id === p.id).slice().sort(byNew);
+    const cards = savedCards.filter(x => x.user_id === p.id);
+    const table = (head, rows, empty) => '<div class="tblwrap"><table class="tbl"><tr>' + head.map(h => '<th>' + h + '</th>').join("") + '</tr>' +
+      (rows.length ? rows.join("") : '<tr><td colspan="' + head.length + '" class="sub">' + empty + '</td></tr>') + '</table></div>';
+    const tr = cells => '<tr>' + cells.map(c => '<td>' + c + '</td>').join("") + '</tr>';
+    return '<div id="sb-full-record">' +
+      '<div class="panel"><div class="ptitle">' + I("user", 18) + 'Full customer record (database)</div><div class="det" style="margin-top:12px">' +
+      d("User ID", p.id) + d("Email", p.email) + d("Full name", p.full_name) + d("Phone", p.phone) + d("Date of birth", p.date_of_birth) + d("Gender", p.gender) +
+      d("Country", p.country) + d("City", p.city) + d("Address", p.address_line) + d("Postal code", p.postal_code) + d("Occupation", p.occupation) +
+      d("Role", p.role) + d("Enrollment status", p.enrollment_status) + d("Joined", when(p.created_at)) + d("Last updated", when(p.updated_at)) +
+      d("Next of kin", p.next_of_kin_name) + d("Next of kin phone", p.next_of_kin_phone) + d("Next of kin email", p.next_of_kin_email) + '</div></div>' +
+      '<div class="panel"><div class="ptitle">' + I("id", 18) + 'Identity verification</div><div class="det" style="margin-top:12px">' +
+      d("Status", ident.verification_status) + d("Country code", ident.country_code) + d("NIN (last 4)", ident.nin_last4) + d("BVN (last 4)", ident.bvn_last4) +
+      d("ID number (last 4)", ident.id_last4) + d("Provider reference", ident.provider_reference) + d("Reviewed at", when(ident.reviewed_at)) + d("Reviewed by", ident.reviewed_by) +
+      '</div><div class="sub" style="margin-top:8px">Only the last 4 digits of NIN, BVN and ID numbers are stored. Full numbers, card numbers and CVVs are never saved.</div></div>' +
+      '<div class="panel"><div class="ptitle">' + I("bank", 18) + 'Accounts</div>' +
+      table(["Account number", "Name", "Type", "Currency", "Balance", "Status", "Opened"], accts.map(a => tr([esc(a.account_number), esc(a.account_name), esc(a.account_type), esc(a.currency), '<b>' + fmt(a.balance, a.currency) + '</b>', esc(a.status), esc(when(a.created_at))])), "No accounts.") + '</div>' +
+      '<div class="panel"><div class="ptitle">' + I("swap", 18) + 'Ledger (all entries)</div>' +
+      table(["Date", "Type", "Direction", "Amount", "Balance after", "Description", "Status"], led.map(x => tr([esc(when(x.created_at)), esc(x.entry_type), esc(x.direction), fmt(x.amount, x.currency), fmt(x.balance_after, x.currency), esc(x.description || "—"), esc(x.status)])), "No ledger entries.") + '</div>' +
+      '<div class="panel"><div class="ptitle">' + I("deposit", 18) + 'Deposit requests</div>' +
+      table(["Date", "Amount", "Method", "Reference", "Status", "Admin note"], dep.map(x => tr([esc(when(x.created_at)), fmt(x.amount, x.currency), esc(x.payment_method), esc(x.reference || "—"), esc(x.status), esc(x.admin_note || "—")])), "No deposit requests.") + '</div>' +
+      '<div class="panel"><div class="ptitle">' + I("withdraw", 18) + 'Withdrawal requests (database)</div>' +
+      table(["Date", "Amount", "Destination", "Reference", "Status", "Admin note"], wd.map(x => tr([esc(when(x.created_at)), fmt(x.amount, x.currency), esc(x.destination_label), esc(x.destination_reference_masked || "—"), esc(x.status), esc(x.admin_note || "—")])), "No withdrawal requests.") + '</div>' +
+      '<div class="panel"><div class="ptitle">' + I("chart", 18) + 'Investments</div>' +
+      table(["Date", "Plan", "Principal", "Projected return", "Status", "Start", "Maturity"], inv.map(x => tr([esc(when(x.created_at)), esc((plans.find(z => z.id === x.plan_id) || {}).name || "Plan"), fmt(x.principal, x.currency), fmt(x.projected_return, x.currency), esc(x.status), esc(x.start_date || "—"), esc(x.maturity_date || "—")])), "No investments.") + '</div>' +
+      '<div class="panel"><div class="ptitle">' + I("card", 18) + 'Saved cards (masked)</div>' +
+      table(["Card", "Expiry", "Default", "Added"], cards.map(c => tr([esc(c.brand || "Card") + " •••• " + esc(c.last4), mm(c), c.is_default ? "Yes" : "—", esc(when(c.created_at))])), "No saved cards.") + '</div>' +
+      '</div>';
+  }
 
   window.doSend = async function (e) {
     e.preventDefault();
@@ -464,8 +602,6 @@
 
   window.addUser = function () { toast("Create customer accounts through the customer sign-up form."); };
   window.toggleUser = function () { toast("Account suspension is not available in the current backend."); };
-  window.doLoan = function (e) { e.preventDefault(); message("ln_err", "Loan requests are not included in the connected Supabase backend yet."); return false; };
-  window.loanSet = function () { toast("Loan approvals are not available in the connected backend yet."); };
   window.doCare = function (e) { e.preventDefault(); message("cc_err", "Customer support messaging is not connected to the backend yet."); return false; };
   window.replyCare = function () { toast("Customer support messaging is not connected to the backend yet."); };
   window.sendNote = function (e) { e.preventDefault(); toast("Notifications are not connected to the backend yet."); return false; };
@@ -520,9 +656,6 @@
       '</div>' + pnav("home"));
   };
 
-  R["admin/loans"] = function () {
-    return ashell("loans", "Loan Requests", '<div class="panel"><p class="sub">Loan requests are not part of the current Supabase schema or bank-operations API, so this page is not connected yet.</p></div>');
-  };
   R["admin/support"] = function () {
     return ashell("support", "Customer Support", '<div class="panel"><p class="sub">Customer support messaging is not part of the current Supabase schema, so this page is not connected yet.</p></div>');
   };
@@ -542,6 +675,10 @@
       if (qa && !document.getElementById("sb-investment-quick")) {
         qa.insertAdjacentHTML("beforeend", '<button id="sb-investment-quick" onclick="go(\'#/investments\')"><span class="c n">' + I("chart", 19) + '</span>Invest</button>');
       }
+    }
+    if (sess && sess.role === "admin" && (location.hash || "").slice(2) === "admin/user" && !document.getElementById("sb-full-record")) {
+      const form = document.getElementById("uf");
+      if (form) form.insertAdjacentHTML("beforebegin", adminUserPanel(ui.uemail));
     }
     if (sess && sess.role === "admin") {
       const side = document.querySelector(".side");
