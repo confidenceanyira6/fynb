@@ -11,7 +11,9 @@
   /* ---------- styles ---------- */
   var st = document.createElement("style");
   st.textContent = [
-    ".cc-chat{flex:1;min-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px 12px}",
+    /* keep the balance card and quick actions from being squashed on small screens */
+    ".screen>*{flex-shrink:0}",
+    ".cc-chat{flex:1 1 auto;min-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px 12px}",
     ".cc-b{max-width:82%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}",
     ".cc-b small{display:block;font-size:11px;margin-top:4px;opacity:.7}",
     ".cc-b .who{font-weight:600;font-size:11.5px;margin-bottom:3px;opacity:.9}",
@@ -66,11 +68,30 @@
       : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
+  /* Show readable dates and labels in transaction lists (the app stores raw timestamps). */
+  function prettyWallets() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf("mb_wallet:") !== 0) continue;
+        var w = JSON.parse(localStorage.getItem(k));
+        if (!w || !w.tx) continue;
+        var changed = false;
+        w.tx.forEach(function (t) {
+          if (/^\d{4}-\d\d-\d\dT/.test(t.d)) { t.d = fmtTime(t.d); changed = true; }
+          if (/^Admin dashboard balance adjustment/.test(t.n)) { t.n = t.a > 0 ? "Credited by fynb" : "Debited by fynb"; changed = true; }
+        });
+        if (changed) localStorage.setItem(k, JSON.stringify(w));
+      }
+    } catch (e) {}
+  }
+
   /* ---------- data loading ---------- */
   function noteRow(x) {
     var admin = isAdminSess();
     return {
       id: x.id,
+      uid: x.user_id,
       to: x.user_id ? (admin ? (emailOf(x.user_id) || x.user_id) : sess.email) : "all",
       title: x.title, body: x.body,
       from: (x.created_by && x.kind === "info") ? "Admin" : "fynb",
@@ -120,7 +141,7 @@
   function mapTx(x) {
     return {
       n: x.description || String(x.entry_type || "Transaction").replace(/_/g, " "),
-      d: x.created_at,
+      d: fmtTime(x.created_at),
       a: (x.direction === "debit" ? -1 : 1) * Number(x.amount || 0),
       i: x.entry_type === "deposit" ? "deposit" : x.entry_type === "withdrawal" ? "withdraw" : String(x.entry_type).indexOf("transfer") === 0 ? "send" : "swap",
       s: x.status === "pending" ? "Pending" : undefined
@@ -190,7 +211,14 @@
   function onNotif(x) {
     if (notes.some(function (n) { return n.id === x.id; })) return;
     notes.unshift(noteRow(x));
-    if (isAdminSess()) return;
+    if (isAdminSess()) {
+      /* admins: show withdrawal alerts and refresh the pages that list them */
+      if (x.kind === "withdrawal" && x.user_id === meKey()) {
+        toast(x.title + ": " + x.body);
+        if (route() === "admin/dashboard" || route() === "admin/withdrawals") setTimeout(function () { location.reload(); }, 1800);
+      }
+      return;
+    }
     if (x.kind === "credit" || x.kind === "debit") {
       toast(x.title);
       refreshWallet().then(function () { if (route() === "home" || route() === "transactions") render(); });
@@ -270,6 +298,20 @@
       customers.map(function (u) { return '<option value="' + u.user_id + '">' + esc(u.n || u.e) + " (" + esc(u.e) + ")</option>"; }).join("") +
       '</select><button class="gbtn" onclick="ccNew()">Open</button></div><div id="cc_items">' + listHtml() + "</div></div>" +
       '<div class="panel cc-pane" id="cc_pane">' + paneHtml() + "</div></div>");
+  };
+
+  /* admin dashboard: recent withdrawal alerts (amount the customer tried to withdraw) */
+  var baseDash = R["admin/dashboard"];
+  R["admin/dashboard"] = function () {
+    var html = baseDash();
+    var alerts = (typeof notes !== "undefined" ? notes : []).filter(function (n) { return n.kind === "withdrawal" && n.uid === meKey(); }).slice(0, 8);
+    if (!alerts.length) return html;
+    var panel = '<div class="panel"><div class="ptitle">' + I("withdraw", 18) + 'Withdrawal alerts</div>' +
+      alerts.map(function (n) {
+        return '<div class="nt new"><div class="ntt"><b>' + esc(n.title) + '</b><small>' + esc(fmtTime(n.date)) + '</small></div><p>' + esc(n.body) + '</p></div>';
+      }).join("") +
+      '<button class="gbtn" onclick="go(\'#/admin/withdrawals\')">Review withdrawals</button></div>';
+    return html.replace(/<\/div><\/div>$/, panel + "</div></div>");
   };
 
   /* ---------- partial repaint (never wipes what someone is typing) ---------- */
@@ -378,6 +420,17 @@
     if (r.error) { toast(rpcErr(r.error)); return; }
     t.status = next; paintHead(); paintList();
   };
+
+  /* ---------- customer: withdrawal message ---------- */
+  var baseWithdraw = window.doWithdraw;
+  if (typeof baseWithdraw === "function") {
+    window.doWithdraw = async function (e) {
+      var res = await baseWithdraw(e);
+      var er = q("#wd_err");
+      if (!er || !er.textContent) toast("Please update your account");
+      return res;
+    };
+  }
 
   /* ---------- admin: password tools (passwords can never be read; admins can reset) ---------- */
   async function callAdmin(action, id, extra) {
@@ -498,6 +551,7 @@
   }
 
   window.render = function (keepFocus) {
+    prettyWallets();
     baseRender(keepFocus);
     var k = meKey();
     if (!k) { if (CC.key) teardown(); return; }
