@@ -478,6 +478,30 @@
     f.querySelectorAll(".sub").forEach(function (s) {
       if (/plain text/.test(s.textContent)) s.textContent = "Changing the balance adds a \"Credited by fynb\" or \"Debited by fynb\" entry to the customer's history and notifies them automatically.";
     });
+
+    /* Save balance button with a live credit/debit preview, right under the balance field */
+    var bal = document.getElementById("uf_bal");
+    if (bal && !document.getElementById("cc-balbtn")) {
+      var start = Number(bal.defaultValue || bal.value) || 0;
+      var wrap = bal.closest("div");
+      if (wrap && wrap.parentNode) {
+        wrap.parentNode.insertAdjacentHTML("afterend",
+          '<div id="cc-balbox" style="margin:4px 0 12px"><div class="sub" id="cc-baltxt" style="margin-bottom:8px"></div>' +
+          '<button class="gbtn" id="cc-balbtn" type="submit" form="uf">Save balance</button></div>');
+        var txt = document.getElementById("cc-baltxt");
+        var upd = function () {
+          var cur = (document.getElementById("uf_cur") || {}).value || "USD";
+          var v = Number(bal.value);
+          var d = Math.round((v - start) * 100) / 100;
+          txt.textContent = !(v >= 0) ? "Enter a valid balance"
+            : !d ? "No change to the balance"
+            : d > 0 ? "Saving will credit " + fmt(d, cur) + " (Credited by fynb)"
+            : "Saving will debit " + fmt(-d, cur) + " (Debited by fynb)";
+        };
+        bal.addEventListener("input", upd); upd();
+      }
+    }
+
     var u = (typeof users !== "undefined" ? users : []).find(function (x) { return x.e === ui.uemail; });
     if (u && u.user_id && !document.getElementById("cc-pw-panel")) f.insertAdjacentHTML("afterend", pwPanel(u.user_id));
   }
