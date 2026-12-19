@@ -1,6 +1,7 @@
-/* fynb onboarding and look: gold/black theme, short signup, profile & settings, and
+/* fynb onboarding and layout: landing, short signup, profile & settings, and
    identity verification + PIN inside the app (Profile > Verification Status).
-   Loaded by care-center.js after it has wrapped render. Uses Supabase for everything. */
+   Keeps the app's blue colours. Loaded by care-center.js after it has wrapped render.
+   Uses Supabase for everything. */
 (function () {
   "use strict";
   var sb = window.myBankSupabase;
@@ -26,86 +27,61 @@
     return /^(234|0)(70|80|81|90|91)\d{8}$/.test(d) ? "Nigeria" : "";
   }
 
-  /* ---------- gold and black theme (customer app only; the admin area is untouched) ---------- */
+  /* ---------- layout styles (colours stay the app's blue) ---------- */
   var st = document.createElement("style");
-  st.id = "fynb-theme";
+  st.id = "fynb-layout";
   st.textContent = [
-    ".phone{--blue:#b8860b;--blue2:#9a7009;--navy:#16120a;--line:#e9dfbd;--mut:#7a7261;background:#f7f3e6}",
-    ".phone .btn{background:linear-gradient(90deg,#f3d56b,#b8860b);color:#16120a;font-weight:700;box-shadow:0 6px 18px rgba(184,134,11,.25)}",
-    ".phone .btn:hover{background:linear-gradient(90deg,#f3d56b,#b8860b);filter:brightness(1.06)}",
-    ".phone .btn.out{background:#fbf1cf;color:#7a5a05;box-shadow:none}",
-    ".phone .btn.white{background:#fff;color:#7a5a05}",
-    ".phone .field:focus{border-color:#c9a227;box-shadow:0 0 0 3px rgba(201,162,39,.18)}",
-    ".phone .link{color:#9a7009}",
-    ".phone .back{background:#fbf1cf;color:#16120a}",
-    ".phone .av{background:#16120a;color:#f3d56b}",
-    ".phone .ico,.phone .qa .c{background:#fbf1cf;color:#9a7009}",
-    ".phone .qa .c.n{background:#f1ecdc;color:#5b5440}",
-    ".phone .qa button:hover{border-color:#e0c870;box-shadow:0 4px 12px rgba(184,134,11,.12)}",
-    ".phone .ib{background:#fbf1cf;color:#16120a}",
-    ".phone .bal,.phone .vcard{background:linear-gradient(135deg,#1f1809,#0b0a06)}",
-    ".phone .bal b{color:#f3d56b}",
-    ".phone .nav{background:#0b0a06;border-top:2px solid #c9a227}",
-    ".phone .nav button{color:#a89968}",
-    ".phone .nav button.on{color:#f3d56b}",
-    ".phone .tabs button.on{color:#9a7009;border-color:#c9a227}",
-    ".phone .amt{color:#9a7009}",
-    ".phone .nt.new{border-color:#e6cf84;background:#fffaea}",
-    ".phone .est{background:#fffaea;border-color:#eadfba}",
-    ".phone .reply{background:#f6efd5}",
-    ".phone .cc-me{background:linear-gradient(90deg,#f3d56b,#d4a62a);color:#16120a}",
-    ".phone .cc-them{background:#f1ecdc}",
-    ".phone .cc-send{background:#16120a;color:#f3d56b}",
-    ".phone .cc-form textarea:focus{border-color:#c9a227}",
-    /* dark screens: landing, login, signup */
-    ".phone .screen.gd{background:radial-gradient(120% 70% at 85% 0%,#5a4510 0%,#1a1406 45%,#0b0a06 100%);color:#fff;padding:20px 22px 28px}",
-    ".phone:has(.screen.gd) .status{background:#0b0a06;color:#cdb774}",
+    /* dark blue screens: landing, login, signup */
+    ".phone .screen.gd{background:radial-gradient(120% 70% at 85% 0%,#1f5fe8 0%,#0a2a8f 45%,#041246 100%);color:#fff;padding:20px 22px 28px}",
+    ".phone:has(.screen.gd) .status{background:#041246;color:#c9d6ff}",
     ".gd h1,.gd h2{color:#fff}",
-    ".gd .sub{color:#c9bd98}",
+    ".gd .sub{color:#c9d6ff}",
     ".gd .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}",
-    ".gd .brand i{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#f3d56b,#b8860b);display:grid;place-items:center;font-style:normal;font-weight:800;color:#16120a;font-size:22px}",
-    ".gd .brand b{color:#e2bd4c;font-size:20px;letter-spacing:1.5px}",
-    ".gd .hero{font-size:44px;line-height:1.08;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#f7df85,#c9a227);-webkit-background-clip:text;background-clip:text;color:transparent;margin:8px 0 18px}",
-    ".gd .btn{border-radius:99px;padding:17px;font-size:17px}",
-    ".gd label.l{color:#d7cba6}",
-    ".gd .field{background:#15110a;border:1px solid #4a3d17;color:#f5e9c0;border-radius:14px;padding:15px 16px}",
-    ".gd .field::placeholder{color:#7d6f43}",
-    ".gd .field:focus{border-color:#d4a62a;box-shadow:0 0 0 3px rgba(212,166,42,.2)}",
-    ".gd .link{color:#f3d56b;text-decoration:underline}",
-    ".gd .hint{color:#a89968}",
-    ".gd .pw-toggle{color:#d9c47a}",
-    ".gd .err{color:#ff8a80}",
-    ".gd .chk{display:flex;gap:10px;align-items:center;font-size:14px;color:#e6dcc0;margin:2px 0 16px}",
-    ".gd .chk input{width:20px;height:20px;accent-color:#d4a62a;flex:none}",
-    ".gd .trust{display:flex;justify-content:space-around;margin-top:auto;padding-top:34px;text-align:center;font-size:12.5px;color:#d7cba6}",
+    ".gd .brand i{width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-weight:800;color:var(--blue);font-size:22px}",
+    ".gd .brand b{color:#fff;font-size:20px;letter-spacing:1.5px}",
+    ".gd .hero{font-size:44px;line-height:1.08;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#fff,#a9c4ff);-webkit-background-clip:text;background-clip:text;color:transparent;margin:8px 0 18px}",
+    ".gd .btn{border-radius:99px;padding:17px;font-size:17px;background:#fff;color:var(--blue);font-weight:700}",
+    ".gd .btn:hover{background:#eaf0ff}",
+    ".gd label.l{color:#dbe5ff}",
+    ".gd .field{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:14px;padding:15px 16px}",
+    ".gd .field::placeholder{color:rgba(255,255,255,.5)}",
+    ".gd .field:focus{border-color:#8fb0ff;box-shadow:0 0 0 3px rgba(143,176,255,.25)}",
+    ".gd .link{color:#fff;text-decoration:underline}",
+    ".gd .hint{color:#b7c8f5}",
+    ".gd .pw-toggle{color:#dbe5ff}",
+    ".gd .err{color:#ffb4ab}",
+    ".gd .chk{display:flex;gap:10px;align-items:center;font-size:14px;color:#e6eeff;margin:2px 0 16px}",
+    ".gd .chk input{width:20px;height:20px;accent-color:#8fb0ff;flex:none}",
+    ".gd .trust{display:flex;justify-content:space-around;margin-top:auto;padding-top:34px;text-align:center;font-size:12.5px;color:#dbe5ff}",
     ".gd .trust span{display:block;font-size:30px;margin-bottom:6px}",
-    /* gold page header and profile list */
-    ".ghead{display:flex;align-items:center;gap:10px;margin:-14px -20px 18px;padding:22px 20px;background:linear-gradient(90deg,#f6dc78,#b8860b);color:#16120a}",
-    ".ghead button{background:none;font-size:26px;color:#16120a;line-height:1;padding:0 6px}",
-    ".ghead h2{flex:1;text-align:center;margin-right:34px;font-size:21px;font-weight:800;color:#16120a}",
-    ".pf-av{width:104px;height:104px;border-radius:50%;background:linear-gradient(135deg,#f3d56b,#b8860b);display:grid;place-items:center;margin:2px auto 12px;font-size:36px;font-weight:800;color:#16120a}",
-    ".pf-list{background:#fff;border:1px solid #eadfba;margin:18px 0}",
-    ".phone .pf-row{display:flex;align-items:center;gap:16px;width:100%;padding:17px 16px;background:#fff;border-bottom:1px solid #f0e7c8;text-align:left;color:#16120a;font-size:16px;font-weight:400;cursor:pointer}",
+    /* page header bar and profile list */
+    ".ghead{display:flex;align-items:center;gap:10px;margin:-14px -20px 18px;padding:22px 20px;background:linear-gradient(90deg,var(--blue),var(--blue2));color:#fff}",
+    ".ghead button{background:none;font-size:26px;color:#fff;line-height:1;padding:0 6px}",
+    ".ghead h2{flex:1;text-align:center;margin-right:34px;font-size:21px;font-weight:800;color:#fff}",
+    ".pf-av{width:104px;height:104px;border-radius:50%;background:var(--navy);display:grid;place-items:center;margin:2px auto 12px;font-size:36px;font-weight:800;color:#fff}",
+    ".pf-list{background:#fff;border:1px solid var(--line);margin:18px 0}",
+    ".phone .pf-row{display:flex;align-items:center;gap:16px;width:100%;padding:17px 16px;background:#fff;border-bottom:1px solid var(--line);text-align:left;color:var(--txt);font-size:16px;font-weight:400;cursor:pointer}",
     ".phone .pf-row:last-child{border-bottom:0}",
     ".pf-row .e{font-size:22px;width:28px;text-align:center;flex:none}",
     ".pf-row .grow{flex:1}",
-    ".pf-row .ch{color:#7a7261;font-size:24px;line-height:1}",
-    ".pf-out{width:100%;padding:17px;border-radius:99px;background:#0b0a06;color:#e5392b;border:2px solid #c9a227;font-weight:800;font-size:19px;margin-bottom:8px}"
+    ".pf-row .ch{color:var(--mut);font-size:24px;line-height:1}",
+    ".pf-out{width:100%;padding:17px;border-radius:99px;background:var(--blue);color:#fff;font-weight:800;font-size:19px;margin-bottom:8px}",
+    ".pf-out:hover{background:var(--blue2)}"
   ].join("\n");
   document.head.appendChild(st);
 
   var ghead = function (title, to) {
     return '<div class="ghead"><button type="button" onclick="go(\'' + to + '\')" aria-label="Back">&larr;</button><h2>' + title + "</h2></div>";
   };
-  var brandRow = '<div class="brand"><i>F</i><b>FYNB</b></div>';
+  var brandRow = '<div class="brand"><i>F</i><b>fynb</b></div>';
 
-  /* ---------- landing, login, signup (dark and gold) ---------- */
+  /* ---------- landing, login, signup (dark blue) ---------- */
   R["splash"] = function () {
     return shell('<div class="screen gd">' + brandRow +
       '<div style="margin-top:30px"><div class="hero">Bank Smarter.<br>Live Better.</div>' +
       '<p class="sub" style="font-size:18px;line-height:1.5;margin-bottom:30px">Send money, receive payments, invest and grow, all in one place.</p>' +
       '<button class="btn" onclick="go(\'#/signup\')">Get Started &rarr;</button>' +
-      '<div class="sub" style="font-size:16px;margin-top:22px;color:#e6dcc0">Already have an account? <span class="link" onclick="go(\'#/login\')">Sign in</span></div></div>' +
+      '<div class="sub" style="font-size:16px;margin-top:22px;color:#e6eeff">Already have an account? <span class="link" onclick="go(\'#/login\')">Sign in</span></div></div>' +
       '<div class="trust"><div><span>&#128184;</span>Send &amp; receive</div><div><span>&#128179;</span>Cards</div><div><span>&#128200;</span>Invest</div></div></div>');
   };
   R["welcome"] = R["splash"];
