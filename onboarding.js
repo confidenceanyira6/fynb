@@ -50,6 +50,7 @@
     ".gd .hint{color:#b7c8f5}",
     ".gd .pw-toggle{color:#dbe5ff}",
     ".gd .err{color:#ffb4ab}",
+    ".gd .err.ok{color:#b9f6ca}",
     ".gd .chk{display:flex;gap:10px;align-items:center;font-size:14px;color:#e6eeff;margin:2px 0 16px}",
     ".gd .chk input{width:20px;height:20px;accent-color:#8fb0ff;flex:none}",
     ".gd .trust{display:flex;justify-content:space-around;margin-top:auto;padding-top:34px;text-align:center;font-size:12.5px;color:#dbe5ff}",
@@ -128,6 +129,12 @@
     if (errEl) errEl.textContent = "";
     if (btn) btn.disabled = true;
     try {
+      /* Someone may still be logged in on this device. Sign them out first, otherwise the app
+         would take the new person straight back into the old account. */
+      try { await sb.auth.signOut(); } catch (e) {}
+      sess = null; wallet = null;
+      try { localStorage.removeItem("mb_sess"); } catch (e) {}
+
       var meta = { full_name: name, phone: phone };
       var c = guessCountry(phone);
       if (c) meta.country = c;
@@ -140,8 +147,12 @@
         location.hash = "#/home";
         location.reload();
       } else {
-        toast("Account created. Confirm your email, then log in.");
         go("#/login");
+        setTimeout(function () {
+          var le = q("#lg_err"), li = q("#lg_e");
+          if (li) li.value = email;
+          if (le) { le.className = "err ok"; le.textContent = "Account created. We sent a confirmation link to " + email + ". Open it, then log in here."; }
+        }, 200);
       }
     } catch (err) {
       fail((err && err.message) || "Could not create your account. Please try again.");
