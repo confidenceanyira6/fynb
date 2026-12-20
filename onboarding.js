@@ -31,9 +31,10 @@
   var st = document.createElement("style");
   st.id = "fynb-layout";
   st.textContent = [
-    /* The app fills the visible screen. Only the page content scrolls; the bottom bar stays put.
-       100dvh follows the phone's real visible height (100vh is taller than what you can see in a mobile browser). */
-    "html,body{height:100%;overflow:hidden}",
+    /* The customer app fills the visible screen. Only the page content scrolls; the bottom bar stays put.
+       100dvh follows the phone's real visible height (100vh is taller than what you can see in a mobile browser).
+       Scoped with :has(.stage) so the admin pages keep their normal scrolling. */
+    "body:has(.stage){overflow:hidden}",
     ".stage{height:100vh;height:100dvh;min-height:0;overflow:hidden}",
     ".phone{height:min(840px,calc(100vh - 32px));height:min(840px,calc(100dvh - 32px))}",
     "@media(max-width:600px){.stage{padding:0}.phone{max-width:none;width:100%;height:100vh;height:100dvh;border-radius:0}.status{display:none}}",
