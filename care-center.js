@@ -590,3 +590,10 @@
 
   window.render();
 })();
+
+/* Short signup, gold theme, profile and verification: loads onboarding.js after this file has wrapped render */
+(function () {
+  var s = document.createElement("script");
+  s.src = "./onboarding.js?v=20261219";
+  document.head.appendChild(s);
+})();
